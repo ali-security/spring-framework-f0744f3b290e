@@ -186,6 +186,31 @@ public class PathResourceLookupFunctionTests {
 		return new FileSystemResource(staticDir.toString() + "/");
 	}
 
+	@Test  // CVE-2026-41843
+	public void protectedDirectoryIsRejectedRegardlessOfCase(@TempDir Path temporaryFolder) throws Exception {
+		Path locationFolder = Files.createDirectory(temporaryFolder.resolve("public"));
+		Files.write(locationFolder.resolve("response.txt"), "public".getBytes(StandardCharsets.UTF_8));
+		Path webInf = Files.createDirectory(locationFolder.resolve("web-inf"));
+		Files.write(webInf.resolve("web.xml"), "secret".getBytes(StandardCharsets.UTF_8));
+		Path metaInf = Files.createDirectory(locationFolder.resolve("meta-inf"));
+		Files.write(metaInf.resolve("MANIFEST.MF"), "secret".getBytes(StandardCharsets.UTF_8));
+
+		PathResourceLookupFunction function = new PathResourceLookupFunction("/resources/**",
+				new FileSystemResource(locationFolder.toString() + "/"));
+
+		// A legitimate resource under the location is still served
+		StepVerifier.create(function.apply(initRequest("/resources/response.txt")))
+				.expectNextCount(1)
+				.expectComplete()
+				.verify();
+
+		// Lower/mixed case variants of the protected directories must be rejected, encoded ones too
+		for (String path : new String[] {"web-inf/web.xml", "Web-Inf/web.xml", "meta-inf/MANIFEST.MF",
+				"Meta-Inf/MANIFEST.MF", "%77eb-inf/web.xml", "%6Deta-inf/MANIFEST.MF"}) {
+			StepVerifier.create(function.apply(initRequest("/resources/" + path))).expectComplete().verify();
+		}
+	}
+
 	private static Resource fileSystemLocation() throws Exception {
 		File dir = new ClassPathResource("org/springframework/web/reactive/function/server/child/").getFile();
 		return new FileSystemResource(dir.getPath() + "/");
