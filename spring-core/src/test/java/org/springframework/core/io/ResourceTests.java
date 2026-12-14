@@ -231,9 +231,9 @@ class ResourceTests {
 
 	@Test
 	void nonFileResourceExists() throws Exception {
-		URL url = new URL("https://spring.io/");
+		URL url = new URL("https://repo1.maven.org/maven2/");
 
-		// Abort if spring.io is not reachable.
+		// Abort if Maven Central is not reachable (spring.io does not answer HEAD with 200 from CI runners).
 		assumeTrue(urlIsReachable(url));
 
 		Resource resource = new UrlResource(url);
